@@ -18,7 +18,7 @@ import { DashboardFilters } from "./dashboard-filters";
 import { NeedsAttention } from "./needs-attention";
 import type { ReviewRating } from "@/lib/dashboard/review-rating";
 
-/** Equal-width tile columns; on wide screens Operations (4) and Reach (3) share one row, so 7 tiles fill it. */
+/** Equal-width tile columns; on wide screens Operations (3) and Reach (3) share one row, so 6 tiles fill it. */
 const TILE_GRID = "grid grid-cols-2 gap-3";
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
@@ -152,7 +152,7 @@ export function DashboardView({
   /** Null when the review rating could not be loaded. */
   reviewRating: ReviewRating | null;
 }) {
-  const { operations, reach, economic, quality, innovation } = stats;
+  const { operations, reach, economic, innovation } = stats;
   const programName = filters.program === ALL_PROGRAMS ? "" : `${programLabel(filters.program)} `;
   const hasAnyData = reach.visits > 0 || operations.upcoming_visits > 0 || operations.completed_in_range > 0;
 
@@ -178,22 +178,11 @@ export function DashboardView({
         </div>
       ) : null}
 
-      <div className="grid gap-8 xl:grid-cols-[4fr_3fr] xl:gap-3">
+      <div className="grid gap-8 xl:grid-cols-2 xl:gap-3">
       <Section title="Operations" description="What needs attention now.">
-        <div className={`${TILE_GRID} sm:grid-cols-4`}>
+        <div className={`${TILE_GRID} sm:grid-cols-3`}>
           <StatCard compact href="/trips?view=calendar" label="Upcoming visits" value={operations.upcoming_visits} hint={`${operations.upcoming_guests} guests`} />
           <StatCard compact href="/trips?view=grid" label="Completed" value={operations.completed_in_range} hint="in period" />
-          {quality.avg_rating === null || quality.feedback_count === 0 ? (
-            <StatCard compact href="/forms" label="Guest satisfaction" value="—" hint="No feedback yet" />
-          ) : (
-            <StatCard
-              compact
-              href="/forms"
-              label="Guest satisfaction"
-              value={`${quality.avg_rating.toFixed(1)} / 5`}
-              hint={`${quality.feedback_count} response${quality.feedback_count === 1 ? "" : "s"}`}
-            />
-          )}
           <NpsCard rating={reviewRating} />
         </div>
       </Section>
