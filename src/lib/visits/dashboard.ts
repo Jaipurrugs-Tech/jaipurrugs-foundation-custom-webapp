@@ -127,10 +127,10 @@ export function parseRevenueStats(raw: unknown): RevenueStats | null {
 }
 
 export const DASHBOARD_RANGES = [
+  { id: "1m", label: "This month", months: 1 },
   { id: "3m", label: "Last 3 months", months: 3 },
   { id: "6m", label: "Last 6 months", months: 6 },
   { id: "12m", label: "Last 12 months", months: 12 },
-  { id: "24m", label: "Last 24 months", months: 24 },
 ] as const;
 
 export type DashboardRangeId = (typeof DASHBOARD_RANGES)[number]["id"] | "custom";
