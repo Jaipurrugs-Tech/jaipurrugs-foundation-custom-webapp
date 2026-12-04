@@ -183,6 +183,8 @@ export const visitSchema = z
     // proforma invoices (see supabase/migrations/20261104130000_services_proforma_invoices.sql).
     amountToArtisans: optionalMoney,
     notes: optionalText(2000),
+    // Step 5: what the team learned from the trip (attachments are saved separately).
+    insights: optionalText(20000),
     feedbackFormId: optionalUuid,
     villageIds: z.array(z.string().uuid()).min(1, "Pick at least one location.").max(50),
     experienceIds: z.array(z.string().uuid()).max(200),

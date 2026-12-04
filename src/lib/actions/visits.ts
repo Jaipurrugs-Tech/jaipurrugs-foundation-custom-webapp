@@ -47,6 +47,7 @@ function visitRow(data: ReturnType<typeof visitSchema.parse>) {
     // amount_charged (Rural Experience revenue) is maintained from the visit's proforma invoices.
     amount_to_artisans: data.amountToArtisans,
     notes: blankToNull(data.notes),
+    insights: blankToNull(data.insights),
     feedback_form_id: data.feedbackFormId,
   };
 }
