@@ -1708,6 +1708,47 @@ export type Database = {
           },
         ]
       }
+      visit_insight_files: {
+        Row: {
+          content_type: string
+          created_at: string
+          file_name: string
+          id: string
+          size_bytes: number
+          storage_path: string
+          uploaded_by: string | null
+          visit_id: string
+        }
+        Insert: {
+          content_type: string
+          created_at?: string
+          file_name: string
+          id?: string
+          size_bytes: number
+          storage_path: string
+          uploaded_by?: string | null
+          visit_id: string
+        }
+        Update: {
+          content_type?: string
+          created_at?: string
+          file_name?: string
+          id?: string
+          size_bytes?: number
+          storage_path?: string
+          uploaded_by?: string | null
+          visit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visit_insight_files_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "visits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       visit_message_rules: {
         Row: {
           anchor: string
@@ -1895,6 +1936,7 @@ export type Database = {
           feedback_form_id: string | null
           headcount: number | null
           id: string
+          insights: string | null
           notes: string | null
           origin_place: string | null
           partner_id: string | null
@@ -1928,6 +1970,7 @@ export type Database = {
           feedback_form_id?: string | null
           headcount?: number | null
           id?: string
+          insights?: string | null
           notes?: string | null
           origin_place?: string | null
           partner_id?: string | null
@@ -1961,6 +2004,7 @@ export type Database = {
           feedback_form_id?: string | null
           headcount?: number | null
           id?: string
+          insights?: string | null
           notes?: string | null
           origin_place?: string | null
           partner_id?: string | null

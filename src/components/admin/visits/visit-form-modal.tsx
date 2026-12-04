@@ -48,6 +48,7 @@ import type { VillageOption, VisitInvoice, VisitListItem, VisitReference } from 
 import { formatPhone } from "@/lib/mastra/phone";
 import { ExternalInvoiceDialog } from "../invoices/external-invoice-dialog";
 import { PhoneField, joinPhone, splitPhone } from "./phone-field";
+import { EMPTY_INSIGHT_DRAFTS, TripInsightsStep, applyInsightDrafts, type InsightDrafts } from "./trip-insights-step";
 
 const NONE = "__none";
 
@@ -77,6 +78,7 @@ const STEPS: { title: string; fields: (keyof VisitInput)[] }[] = [
   { title: "Locations", fields: ["villageIds", "experienceIds"] },
   { title: "Payment", fields: ["source", "amountToArtisans", "sales"] },
   { title: "Internal", fields: ["feedbackFormId", "notes"] },
+  { title: "Insights", fields: ["insights"] },
 ];
 
 const LAST_STEP = STEPS.length - 1;
@@ -153,7 +155,7 @@ function StepIndicator({
   onOpen: (index: number) => void;
 }) {
   return (
-    <ol className="grid grid-cols-4 gap-2">
+    <ol className="grid grid-cols-5 gap-2">
       {STEPS.map((s, index) => {
         const isCurrent = index === step;
         const isDone = index < step;
@@ -528,6 +530,8 @@ function VisitForm({
   const [amountToArtisans, setAmountToArtisans] = useState(numberToText(visit?.amount_to_artisans ?? null));
   const [feedbackFormId, setFeedbackFormId] = useState(visit?.feedback_form_id ?? "");
   const [notes, setNotes] = useState(visit?.notes ?? "");
+  const [insights, setInsights] = useState(visit?.insights ?? "");
+  const [insightDrafts, setInsightDrafts] = useState<InsightDrafts>(EMPTY_INSIGHT_DRAFTS);
   // Locations added from this form, until the page refreshes its reference data.
   const [addedLocations, setAddedLocations] = useState<VillageOption[]>([]);
 
@@ -596,6 +600,7 @@ function VisitForm({
       bookingChannel,
       amountToArtisans,
       notes,
+      insights,
       feedbackFormId,
       villageIds,
       experienceIds,
@@ -650,19 +655,33 @@ function VisitForm({
     const input = buildInput();
     if (visit) {
       const result = await updateVisit(visit.id, input);
-      setIsPending(false);
       if (result.error) {
+        setIsPending(false);
         setError(result.error);
+        return;
+      }
+      const files = await applyInsightDrafts(visit.id, insightDrafts);
+      setIsPending(false);
+      if (files.errors.length) {
+        // The trip itself is saved; keep the form open with only the files that failed.
+        setInsightDrafts(files.remaining);
+        setStep(STEPS.length - 1);
+        setError(`Trip saved, but some files didn't: ${files.errors.join(" ")} Save again to retry.`);
         return;
       }
       onSaved();
       return;
     }
     const result = await createVisit(input);
-    setIsPending(false);
     if (result.error || !result.visit) {
+      setIsPending(false);
       setError(result.error ?? "Could not create the trip.");
       return;
+    }
+    const files = await applyInsightDrafts(result.visit.id, insightDrafts);
+    setIsPending(false);
+    if (files.errors.length) {
+      window.alert(`The trip was added, but some insight files could not be saved:\n\n${files.errors.join("\n")}\n\nOpen the trip again to attach them.`);
     }
     onSaved(result.visit);
   }
@@ -978,6 +997,16 @@ function VisitForm({
               <TextArea placeholder="Anything worth recording. Never shown to guests or the agent." rows={4} />
             </TextField>
           </div>
+        ) : null}
+
+        {step === 4 ? (
+          <TripInsightsStep
+            drafts={insightDrafts}
+            insights={insights}
+            visitId={visit?.id ?? null}
+            onDraftsChange={setInsightDrafts}
+            onInsightsChange={setInsights}
+          />
         ) : null}
 
         {error ? <p className="text-sm text-danger">{error}</p> : null}
