@@ -12,6 +12,7 @@ import {
   Comment,
   Comments,
   CreditCard,
+  FileArrowDown,
   FileText,
   Gear,
   HandOk,
@@ -38,6 +39,7 @@ const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
   {
     items: [
       { href: "/dashboard", label: "Dashboard", icon: House },
+      { href: "/reports", label: "Reports", icon: FileArrowDown },
       { href: "/inbox", label: "Inbox", icon: Comment },
       { href: "/leads", label: "Leads", icon: Person },
       { href: "/templates", label: "WhatsApp Templates", icon: FileText },
