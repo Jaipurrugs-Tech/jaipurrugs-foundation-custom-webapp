@@ -21,6 +21,7 @@ const ADMIN_PATH_PREFIXES = [
   "/services",
   "/invoices",
   "/finance",
+  "/reports",
 ];
 
 function isAdminPath(pathname: string) {

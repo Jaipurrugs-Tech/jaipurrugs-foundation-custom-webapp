@@ -16,7 +16,16 @@ import { ALL, FilterSelect } from "../visits/filter-select";
 type DateRange = { start: CalendarDate; end: CalendarDate };
 
 /** Period and filters for the dashboard. Everything lives in the URL, so the server renders the numbers. */
-export function DashboardFilters({ filters, villages }: { filters: Filters; villages: { id: string; name: string }[] }) {
+export function DashboardFilters({
+  filters,
+  villages,
+  basePath = "/dashboard",
+}: {
+  filters: Filters;
+  villages: { id: string; name: string }[];
+  /** The page the filters live on (the dashboard, or Reports). */
+  basePath?: string;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -37,7 +46,7 @@ export function DashboardFilters({ filters, villages }: { filters: Filters; vill
       if (value !== null) params.set(key, value);
     }
     const query = params.toString();
-    startTransition(() => router.push(query ? `/dashboard?${query}` : "/dashboard", { scroll: false }));
+    startTransition(() => router.push(query ? `${basePath}?${query}` : basePath, { scroll: false }));
   }
 
   const filtersActive =
