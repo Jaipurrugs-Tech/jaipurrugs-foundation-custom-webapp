@@ -3,13 +3,45 @@ import { createElement } from "react";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { describe, expect, it } from "vitest";
 import { buildImpactWorkbook } from "./impact-excel";
-import { ImpactReportPdf } from "./impact-pdf";
+import { ImpactReportPdf, registerReportFont } from "./impact-pdf";
 import type { ImpactReportData } from "./types";
 
 // Numbers shaped like the live dashboard's (Dec 2025 – Dec 2026), names made up.
 const monthly = ["2026-09", "2026-10", "2026-11", "2026-12"];
 const data: ImpactReportData = {
   generatedAt: "2026-12-05T06:00:00.000Z",
+  dashboard: {
+    preparedBy: "team@example.org",
+    months: 12,
+    segments: [
+      { label: "Rural Experience", visits: 9, visitors: 41, notes: "Tourists (6), Individual (3)" },
+      { label: "Industrial Visit", visits: 31, visitors: 1102, notes: "Students (24), Buyers (4), Entrepreneurs (3)" },
+      { label: "Village / Field Visit", visits: 19, visitors: 685, notes: "Students (12), Designers (4), Architects (3)" },
+    ],
+    visitorProfile: [
+      { label: "Students", value: 1540 },
+      { label: "Tourists", value: 96 },
+      { label: "Entrepreneurs", value: 72 },
+      { label: "Buyers", value: 60 },
+      { label: "Designers", value: 40 },
+      { label: "Individual", value: 20 },
+    ],
+    operatingExpenses: 0,
+    revenueByCategory: [
+      { label: "Students", value: 540000 },
+      { label: "Tourists", value: 90000 },
+    ],
+    current: { from: "2025-12-01", to: "2026-12-05", visits: 57, visitors: 1828, revenue: 678233, newPartners: 2, villageVisits: 64 },
+    previous: { from: "2024-12-01", to: "2025-11-30", visits: 0, visitors: 0, revenue: 0, newPartners: 0, villageVisits: 0 },
+    enquiries: 64,
+    confirmedBookings: 60,
+    cancellations: 4,
+    satisfaction: { value: 5, source: "reviews" },
+    testimonials: 42,
+    highlights: [
+      "Industrial Visit, HO, Manpura: Students engaged most with the dyeing demonstration. Next time, start at the loom and give more time for questions with the artisans.",
+    ],
+  },
   period: { label: "Last 12 months", from: "2025-12-01", to: "2026-12-05" },
   filters: [],
   stats: {
@@ -107,6 +139,8 @@ const data: ImpactReportData = {
   })),
 };
 
+registerReportFont(`${process.cwd()}/public/fonts/Geist-Regular.ttf`);
+
 describe("Impact report", () => {
   it("builds the PDF", async () => {
     const pdf = await renderToBuffer(createElement(ImpactReportPdf, { data }) as Parameters<typeof renderToBuffer>[0]);
@@ -117,6 +151,7 @@ describe("Impact report", () => {
   it("builds the Excel workbook with every sheet", async () => {
     const wb = await buildImpactWorkbook(data);
     expect(wb.worksheets.map((w) => w.name)).toEqual([
+      "Dashboard",
       "Summary",
       "Monthly",
       "Breakdowns",

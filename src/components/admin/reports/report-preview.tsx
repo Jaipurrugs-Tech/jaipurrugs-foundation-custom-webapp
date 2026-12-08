@@ -12,14 +12,10 @@ import { StatCard } from "../visits/stat-card";
 type Job = "preview" | "pdf" | "excel";
 
 const SECTIONS = [
-  ["Cover", "Title, period, filters"],
-  ["At a glance", "Trips, visitors, villages, income, to artisan families, review rating"],
-  ["Reach", "Visitors per month; trips by program, visitor category, booking channel and village"],
-  ["Economic value", "Income per month and by source"],
-  ["Communities", "Artisan families, women participants, partners by sector"],
-  ["Guest voice", "Review rating and the best reviews written in the period"],
-  ["Trip insights", "What the team wrote in step 5 of each trip, with photos"],
-  ["Trips", "Every completed trip in the period"],
+  ["Page 1 · Dashboard", "The Rural Experiences one-page format: 01 Overall performance · 02 Segmentation · 03 Financials · 04 Growth vs the previous period · 05 Visitor experience · 06 Community impact & highlights · 07 Outlook"],
+  ["Annex A", "Trip insights from step 5 of each trip, with photos, and the best guest reviews of the period"],
+  ["Annex B", "Every completed trip in the period"],
+  ["Blank lines", "Targets, impact index and the five impact dimensions aren't tracked in the app yet; fill them in by hand"],
 ] as const;
 
 export function ReportPreview({ data, params }: { data: ImpactReportData; params: DashboardSearchParams }) {
@@ -45,7 +41,7 @@ export function ReportPreview({ data, params }: { data: ImpactReportData; params
       <div className="flex flex-col gap-4 rounded-2xl border border-border bg-white p-5 shadow-2xs">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold">Rural Experience · Impact report</h2>
+            <h2 className="text-base font-semibold">Rural Experiences · Performance & impact dashboard</h2>
             <p className="text-sm text-muted">
               {formatReportDate(data.period.from)} – {formatReportDate(data.period.to)}
               {data.filters.length ? ` · ${data.filters.join(" · ")}` : ""}
@@ -119,7 +115,7 @@ export function ReportPreview({ data, params }: { data: ImpactReportData; params
           </ul>
           <h3 className="mb-2 mt-5 text-sm font-semibold">Excel workbook</h3>
           <p className="text-sm text-muted">
-            Sheets: Summary, Monthly, Breakdowns, Income by source, Trips (every column), Reviews and Insights.
+            Sheets: Dashboard (page 1 as a sheet), Summary, Monthly, Breakdowns, Income by source, Trips (every column), Reviews and Insights.
           </p>
         </div>
       </div>

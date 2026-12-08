@@ -6,13 +6,14 @@ import type { LabelValue } from "@/lib/visits/dashboard";
 import type { ImpactReportData } from "./types";
 import { formatReportDate, monthLabel } from "./format";
 
-const PINK = "FFC29C96";
-const PINK_LIGHT = "FFF6E3E9";
+const PINK = "FF76543B";
+const PINK_LIGHT = "FFF6F3EF";
+const WHITE = "FFFFFFFF";
 const INR = '"₹"#,##,##0';
 
 function styleHeader(sheet: Worksheet, rowNumber: number) {
   const row = sheet.getRow(rowNumber);
-  row.font = { bold: true, color: { argb: "FF181515" } };
+  row.font = { bold: true, color: { argb: WHITE } };
   row.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PINK } };
   row.alignment = { vertical: "middle" };
   sheet.views = [{ state: "frozen", ySplit: rowNumber }];
@@ -32,9 +33,93 @@ function addBreakdown(sheet: Worksheet, title: string, items: LabelValue[], valu
   sheet.getCell(start, 1).value = title;
   sheet.getCell(start, 1).font = { bold: true, size: 12 };
   sheet.getRow(start + 1).values = [title.replace(/^.* by /, "").replace(/^./, (c) => c.toUpperCase()), valueLabel];
-  sheet.getRow(start + 1).font = { bold: true };
+  sheet.getRow(start + 1).font = { bold: true, color: { argb: "FF66432A" } };
   sheet.getRow(start + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: PINK_LIGHT } };
   items.forEach((item, i) => (sheet.getRow(start + 2 + i).values = [item.label, item.value]));
+}
+
+const growthPct = (cur: number, prev: number | undefined) =>
+  prev === undefined || prev === 0 ? null : Math.round(((cur - prev) / prev) * 1000) / 10;
+
+/** Page 1 of the PDF as a sheet: the seven numbered sections, top to bottom. */
+function addDashboardSheet(wb: Workbook, data: ImpactReportData) {
+  const d = data.dashboard;
+  const { reach, economic, participation } = data.stats;
+  const sheet = wb.addWorksheet("Dashboard");
+  [34, 20, 20, 20, 44].forEach((w, i) => (sheet.getColumn(i + 1).width = w));
+  const title = sheet.addRow(["RURAL EXPERIENCES"]);
+  title.font = { bold: true, size: 16, color: { argb: "FF5B3B27" } };
+  sheet.addRow([`${d.months === 1 ? "MONTHLY " : ""}BUSINESS PERFORMANCE & IMPACT DASHBOARD`]).font = { bold: true, color: { argb: "FF5A5A5A" } };
+  sheet.addRow([`Reporting period: ${formatReportDate(data.period.from)} – ${formatReportDate(data.period.to)}`, "", "", "", `Prepared by: ${d.preparedBy ?? ""}`]);
+  if (data.filters.length) sheet.addRow([`Filters: ${data.filters.join(" · ")}`]);
+
+  const section = (label: string) => {
+    sheet.addRow([]);
+    sheet.addRow([label]).font = { bold: true, size: 12, color: { argb: "FF66432A" } };
+  };
+  const head = (cells: string[]) => {
+    const row = sheet.addRow(cells);
+    row.font = { bold: true, color: { argb: WHITE } };
+    row.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PINK } }));
+  };
+  const values = (cells: (string | number | null)[], inr: number[] = []) => {
+    const row = sheet.addRow(cells.map((v) => (v === null ? "" : v)));
+    row.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: PINK_LIGHT } }));
+    for (const i of inr) row.getCell(i).numFmt = INR;
+  };
+  const net = economic.total_income - d.operatingExpenses - economic.income_to_artisans;
+  const p = d.previous;
+
+  section("01 | OVERALL PERFORMANCE");
+  head(["Total visits", "Total visitors", "Total revenue (₹)", "NPS (review rating /10)"]);
+  values([reach.visits, reach.visitors, economic.total_income, data.reviewRating.outOf10], [3]);
+
+  section("02 | VISIT & VISITOR SEGMENTATION");
+  head(["Visit category", "No. of visits", "No. of visitors", "", "Notes / key groups"]);
+  for (const g of d.segments) values([g.label, g.visits, g.visitors, null, g.notes]);
+  sheet.addRow([`Visitor profile: ${d.visitorProfile.map((v) => `${v.label} ${v.value}`).join(" | ")}`]);
+
+  section("03 | BUSINESS & FINANCIAL PERFORMANCE");
+  head(["Operating expenses (₹)", "Net operating contribution (₹)", "Direct artisan / host payments (₹)", "Revenue target achievement"]);
+  values([d.operatingExpenses, net, economic.income_to_artisans, null], [1, 2, 3]);
+  values(["Revenue per visitor (₹)", reach.visitors ? Math.round(economic.total_income / reach.visitors) : null], [2]);
+  values(["Revenue per visit (₹)", reach.visits ? Math.round(economic.total_income / reach.visits) : null], [2]);
+  for (const r of d.revenueByCategory) values([`Revenue: ${r.label} (before GST)`, r.value], [2]);
+
+  section("04 | GROWTH & OPERATIONAL EFFICIENCY");
+  head(["Metric", d.months === 1 ? "Previous month" : "Previous period", d.months === 1 ? "Current month" : "This period", "Growth (%)"]);
+  const growthRows: [string, keyof typeof d.current, boolean][] = [
+    ["Visits", "visits", false],
+    ["Visitors", "visitors", false],
+    ["Revenue", "revenue", true],
+    ["New partnerships", "newPartners", false],
+    ["Artisan engagements (village visits)", "villageVisits", false],
+  ];
+  for (const [label, key, money] of growthRows) {
+    const cur = d.current[key] as number;
+    const prev = p ? (p[key] as number) : undefined;
+    values([label, prev ?? null, cur, growthPct(cur, prev)], money ? [2, 3] : []);
+  }
+  values(["Enquiries", d.enquiries]);
+  values(["Confirmed bookings", d.confirmedBookings]);
+  values(["Conversion rate (%)", d.enquiries ? Math.round((d.confirmedBookings / d.enquiries) * 100) : null]);
+  values(["Repeat visitors", reach.repeat_guests]);
+  values(["Cancellations", d.cancellations]);
+
+  section("05 | VISITOR EXPERIENCE & INTANGIBLE IMPACT");
+  head(["Visitor satisfaction (/5)", "Intangible impact index (/5)", "Feedback / testimonials recorded"]);
+  values([d.satisfaction.value, null, d.testimonials]);
+
+  section("06 | COMMUNITY IMPACT & HIGHLIGHTS");
+  head(["Artisans engaged", "Host households", "Craft interactions / demos", "Direct host payments (₹)"]);
+  values([participation.families_engaged, participation.total_households, d.current.villageVisits, economic.income_to_artisans], [4]);
+  for (const h of d.highlights) sheet.addRow([`• ${h}`]);
+
+  section("07 | NEXT PERIOD GROWTH OUTLOOK");
+  head(["Visitor target", "Revenue target (₹)", "Partnership target", "Key focus areas"]);
+  values([null, null, null, null]);
+  sheet.addRow([]);
+  sheet.addRow(["Blank cells are not tracked in the app yet. NPS here is the average review rating out of 10."]).font = { italic: true, color: { argb: "FF5A5A5A" } };
 }
 
 export async function buildImpactWorkbook(data: ImpactReportData): Promise<Workbook> {
@@ -43,6 +128,7 @@ export async function buildImpactWorkbook(data: ImpactReportData): Promise<Workb
   wb.creator = "Jaipur Rugs Foundation";
   wb.created = new Date(data.generatedAt);
   const { reach, economic, participation, collaboration } = data.stats;
+  addDashboardSheet(wb, data);
 
   // Summary
   const summary = wb.addWorksheet("Summary");

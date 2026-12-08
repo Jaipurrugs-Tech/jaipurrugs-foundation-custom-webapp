@@ -24,11 +24,12 @@ function save(blob: Blob, fileName: string) {
 
 /** Builds the PDF in the browser; the PDF renderer is only loaded when someone asks for it. */
 async function buildPdf(data: ImpactReportData): Promise<Blob> {
-  const [{ pdf }, { ImpactReportPdf }, { createElement }] = await Promise.all([
+  const [{ pdf }, { ImpactReportPdf, registerReportFont }, { createElement }] = await Promise.all([
     import("@react-pdf/renderer"),
     import("./impact-pdf"),
     import("react"),
   ]);
+  registerReportFont(`${window.location.origin}/fonts/Geist-Regular.ttf`);
   return pdf(createElement(ImpactReportPdf, { data }) as Parameters<typeof pdf>[0]).toBlob();
 }
 
