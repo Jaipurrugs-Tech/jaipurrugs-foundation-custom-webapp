@@ -1,12 +1,11 @@
 // The report PDF (@react-pdf/renderer), laid out like the Rural Experiences monthly
-// dashboard template: A4 landscape, numbered sections, brown header bars over beige
-// value cells. Page 1 is the one-page dashboard; the pages after it are annexes (trip
-// insights with photos, guest quotes, the trip list). Client-only: loaded on demand
-// by ./download.ts. Figures use Geist (registered by registerReportFont) for the ₹ sign;
+// dashboard template: ONE A4 landscape page, numbered sections, brown header bars over
+// beige value cells. Lists are capped so it never runs onto a second page; the Excel
+// export has everything. Client-only: loaded on demand by ./download.ts. Figures use Geist (registered by registerReportFont) for the ₹ sign;
 // headings use the built-in Helvetica Bold.
 
 import type { ReactNode } from "react";
-import { Document, Font, Image, Page, StyleSheet, Text, View, type TextProps } from "@react-pdf/renderer";
+import { Document, Font, Page, StyleSheet, Text, View, type TextProps } from "@react-pdf/renderer";
 import { formatInr, type LabelValue } from "@/lib/visits/dashboard";
 import type { ImpactReportData } from "./types";
 import { formatReportDate } from "./format";
@@ -34,35 +33,32 @@ export function registerReportFont(src: string) {
 }
 
 const s = StyleSheet.create({
-  page: { paddingTop: 22, paddingBottom: 30, paddingHorizontal: 30, fontFamily: BODY, fontSize: 8, color: INK },
-  title: { fontFamily: BOLD, fontSize: 22, color: TITLE, textAlign: "center", letterSpacing: 0.5 },
-  subtitle: { fontFamily: BOLD, fontSize: 10, color: GREY, textAlign: "center", marginTop: 3, letterSpacing: 0.3 },
-  band: { flexDirection: "row", justifyContent: "space-between", backgroundColor: BAND, paddingVertical: 4, paddingHorizontal: 8, marginTop: 8 },
-  bandText: { fontFamily: BOLD, fontSize: 7.5, color: "#464646" },
-  bandValue: { fontFamily: BODY, fontSize: 7.5, color: INK },
-  columns: { flexDirection: "row", gap: 18, marginTop: 4 },
+  page: { paddingTop: 18, paddingBottom: 22, paddingHorizontal: 26, fontFamily: BODY, fontSize: 8, color: INK },
+  title: { fontFamily: BOLD, fontSize: 17, color: TITLE, textAlign: "center", letterSpacing: 0.5 },
+  subtitle: { fontFamily: BOLD, fontSize: 8.5, color: GREY, textAlign: "center", marginTop: 2, letterSpacing: 0.3 },
+  band: { flexDirection: "row", justifyContent: "space-between", backgroundColor: BAND, paddingVertical: 3, paddingHorizontal: 8, marginTop: 6 },
+  bandText: { fontFamily: BOLD, fontSize: 7, color: "#464646" },
+  bandValue: { fontFamily: BODY, fontSize: 7, color: INK },
+  columns: { flexDirection: "row", gap: 16, marginTop: 1 },
   column: { flex: 1 },
-  sectionTitle: { fontFamily: BOLD, fontSize: 10.5, color: BROWN_TEXT, marginTop: 9, marginBottom: 3 },
+  sectionTitle: { fontFamily: BOLD, fontSize: 9, color: BROWN_TEXT, marginTop: 6, marginBottom: 2 },
   headRow: { flexDirection: "row", backgroundColor: BROWN },
-  head: { fontFamily: BOLD, fontSize: 6.5, color: "#FFFFFF", paddingVertical: 3, paddingHorizontal: 4, textTransform: "uppercase" },
+  head: { fontFamily: BOLD, fontSize: 6, color: "#FFFFFF", paddingVertical: 2.2, paddingHorizontal: 4, textTransform: "uppercase" },
   cellRow: { flexDirection: "row", backgroundColor: CELL },
-  cell: { paddingTop: 4, paddingBottom: 4, paddingHorizontal: 4 },
-  value: { fontFamily: BODY, fontSize: 12.5, color: INK },
-  hint: { fontFamily: BODY, fontSize: 6, color: GREY, marginTop: 1.5 },
-  blank: { borderBottomWidth: 0.75, borderBottomColor: INK, height: 13, marginRight: 8 },
+  cell: { paddingTop: 2.5, paddingBottom: 2.5, paddingHorizontal: 4 },
+  value: { fontFamily: BODY, fontSize: 11, color: INK },
+  hint: { fontFamily: BODY, fontSize: 5.5, color: GREY, marginTop: 1 },
+  blank: { borderBottomWidth: 0.75, borderBottomColor: INK, height: 11, marginRight: 8 },
   tr: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: RULE },
-  td: { fontSize: 7.5, paddingVertical: 2.2, paddingHorizontal: 4 },
-  tdLabel: { fontFamily: BOLD, fontSize: 7, paddingVertical: 2.4, paddingHorizontal: 4, color: INK },
-  line: { fontSize: 7.5, marginTop: 3, lineHeight: 1.35 },
-  lineLabel: { fontFamily: BOLD, fontSize: 7 },
+  td: { fontSize: 6.8, paddingVertical: 1.6, paddingHorizontal: 4 },
+  tdLabel: { fontFamily: BOLD, fontSize: 6.5, paddingVertical: 1.8, paddingHorizontal: 4, color: INK },
+  line: { fontSize: 6.8, marginTop: 2, lineHeight: 1.3 },
+  lineLabel: { fontFamily: BOLD, fontSize: 6.5 },
   muted: { color: GREY },
-  keyBox: { borderTopWidth: 0.75, borderTopColor: RULE, paddingTop: 4, marginTop: 8 },
-  keyText: { fontSize: 6, color: INK, lineHeight: 1.35 },
-  footer: { position: "absolute", bottom: 12, left: 30, right: 30, flexDirection: "row", justifyContent: "space-between", fontSize: 6.5, color: GREY },
-  quote: { borderLeftWidth: 2, borderLeftColor: BROWN, paddingLeft: 8, marginBottom: 8 },
-  insight: { marginBottom: 10, paddingBottom: 8, borderBottomWidth: 0.5, borderBottomColor: RULE },
-  photos: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
-  photo: { width: 132, height: 99, objectFit: "cover" },
+  keyBox: { position: "absolute", bottom: 22, left: 26, right: 26, borderTopWidth: 0.75, borderTopColor: RULE, paddingTop: 3 },
+  keyText: { fontSize: 5.5, color: INK, lineHeight: 1.3 },
+  footer: { position: "absolute", bottom: 9, left: 26, right: 26, flexDirection: "row", justifyContent: "space-between", fontSize: 6, color: GREY },
+  quote: { borderLeftWidth: 1.5, borderLeftColor: BROWN, paddingLeft: 6, marginTop: 4 },
 });
 
 /** Bold text that switches to the body font for "₹" (Helvetica has no rupee glyph). */
@@ -84,7 +80,8 @@ function Section({ n, title, children }: { n: number; title: string; children: R
   return (
     <View wrap={false}>
       <Text style={s.sectionTitle}>
-        {String(n).padStart(2, "0")} | {title.toUpperCase()}
+        {n ? `${String(n).padStart(2, "0")} | ` : ""}
+        {title.toUpperCase()}
       </Text>
       {children}
     </View>
@@ -154,6 +151,11 @@ function InfoLine({ label, items }: { label: string; items: string[] }) {
   );
 }
 
+/** Rows of the trip list that fit under section 03; the rest are counted, not shown. */
+const MAX_TRIP_ROWS = 15;
+
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
 const num = (n: number) => n.toLocaleString("en-IN");
 const ratio = (a: number, b: number) => (b > 0 ? a / b : null);
 
@@ -184,13 +186,9 @@ function Footer({ data }: { data: ImpactReportData }) {
   return (
     <View fixed style={s.footer}>
       <Text>Jaipur Rugs Foundation · Rural Experiences · {periodText(data)}</Text>
-      <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
+      <Text>Full detail (every trip, review and insight) in the Excel export</Text>
     </View>
   );
-}
-
-function AnnexTitle({ letter, title }: { letter: string; title: string }) {
-  return <Text style={[s.sectionTitle, { marginTop: 0, marginBottom: 6, fontSize: 12 }]}>ANNEX {letter} | {title.toUpperCase()}</Text>;
 }
 
 export function ImpactReportPdf({ data }: { data: ImpactReportData }) {
@@ -209,15 +207,16 @@ export function ImpactReportPdf({ data }: { data: ImpactReportData }) {
   const rating = data.reviewRating;
 
   const TRIP_COLS: Col[] = [
-    { label: "Date", width: "9%" },
-    { label: "Program", width: "15%" },
-    { label: "Visitors", width: "11%" },
-    { label: "Group / contact", width: "17%" },
-    { label: "From", width: "10%" },
-    { label: "People", width: "6%", align: "right" },
-    { label: "Villages", width: "17%" },
+    { label: "Date", width: "13%" },
+    { label: "Program", width: "21%" },
+    { label: "Group / contact", width: "22%" },
+    { label: "People", width: "9%", align: "right" },
+    { label: "Villages", width: "20%" },
     { label: "Invoiced (₹)", width: "15%", align: "right" },
   ];
+  const recentTrips = [...data.trips].sort((a, b) => b.date.localeCompare(a.date));
+  const shownTrips = recentTrips.slice(0, MAX_TRIP_ROWS);
+  const quote = data.reviews.find((r) => r.text.length <= 200) ?? data.reviews[0];
 
   return (
     <Document author="Jaipur Rugs Foundation" title={`Rural Experiences dashboard ${data.period.from} to ${data.period.to}`}>
@@ -281,6 +280,29 @@ export function ImpactReportPdf({ data }: { data: ImpactReportData }) {
               />
               <InfoLine label="Revenue by category (before GST)" items={list(d.revenueByCategory, formatInr, 5)} />
             </Section>
+
+            <Section n={0} title={`Completed trips (${num(data.trips.length)})`}>
+              {shownTrips.length === 0 ? (
+                <Text style={[s.line, s.muted]}>No completed trips in this period.</Text>
+              ) : (
+                <Table
+                  cols={TRIP_COLS}
+                  rows={shownTrips.map((t) => [
+                    formatReportDate(t.date),
+                    clip(t.programs, 28),
+                    clip([t.contact, t.comingFrom].filter(Boolean).join(", ") || "—", 30),
+                    t.headcount === null ? "—" : num(t.headcount),
+                    clip(t.villages || "—", 28),
+                    t.invoiced ? formatInr(t.invoiced) : "—",
+                  ])}
+                />
+              )}
+              {data.trips.length > shownTrips.length ? (
+                <Text style={[s.line, s.muted]}>
+                  Latest {shownTrips.length} shown; {num(data.trips.length - shownTrips.length)} more in the Excel export.
+                </Text>
+              ) : null}
+            </Section>
           </View>
 
           <View style={s.column}>
@@ -328,6 +350,15 @@ export function ImpactReportPdf({ data }: { data: ImpactReportData }) {
                 <Text style={s.lineLabel}>Five impact dimensions (score each /5): </Text>
                 Guest experience ____ | Artisan connection & recognition ____ | Educational & cultural impact ____ | Partnerships & opportunities ____ | Action & emerging potential ____
               </Text>
+              {quote ? (
+                <View style={s.quote}>
+                  <Text style={[s.line, { marginTop: 0 }]}>“{clip(quote.text, 200)}”</Text>
+                  <Text style={s.hint}>
+                    {quote.reviewer} · {quote.source}
+                    {quote.date ? ` · ${formatReportDate(quote.date)}` : ""}
+                  </Text>
+                </View>
+              ) : null}
             </Section>
 
             <Section n={6} title="Community impact & highlights">
@@ -343,7 +374,7 @@ export function ImpactReportPdf({ data }: { data: ImpactReportData }) {
                 <Text style={s.lineLabel}>Key highlight(s): </Text>
                 {d.highlights.length ? null : <Text style={s.muted}>No trip insights written in this period (step 5 of a trip).</Text>}
               </Text>
-              {d.highlights.map((h, i) => (
+              {d.highlights.slice(0, 2).map((h, i) => (
                 <Text key={i} style={[s.line, { marginTop: 1.5 }]}>
                   • {h}
                 </Text>
@@ -374,88 +405,6 @@ export function ImpactReportPdf({ data }: { data: ImpactReportData }) {
         <Footer data={data} />
       </Page>
 
-      {/* Annex A: insights and guest voice */}
-      <Page size="A4" orientation="landscape" style={s.page}>
-        <AnnexTitle letter="A" title="Trip insights & guest voice" />
-        {data.insights.length === 0 ? (
-          <Text style={[s.line, s.muted]}>No insights were written for trips in this period. Add them in step 5 of a trip.</Text>
-        ) : (
-          data.insights.map((insight) => (
-            <View key={insight.tripId} style={s.insight} wrap={false}>
-              <Text style={{ fontFamily: BOLD, fontSize: 8.5, color: BROWN_TEXT }}>
-                {formatReportDate(insight.date)} · {insight.programs}
-                {insight.villages ? ` · ${insight.villages}` : ""}
-              </Text>
-              {insight.text ? <Text style={[s.line, { fontSize: 8.5 }]}>{insight.text}</Text> : null}
-              {insight.photoUrls.length ? (
-                <View style={s.photos}>
-                  {insight.photoUrls.map((url) => (
-                    // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt
-                    <Image key={url} src={url} style={s.photo} />
-                  ))}
-                </View>
-              ) : null}
-              {insight.otherFiles.length ? <Text style={[s.hint, { fontSize: 7 }]}>Also attached: {insight.otherFiles.join(", ")}</Text> : null}
-            </View>
-          ))
-        )}
-
-        <Text style={[s.sectionTitle, { marginTop: 10 }]}>GUEST VOICE</Text>
-        <Text style={[s.line, s.muted, { marginBottom: 6 }]}>
-          {rating.outOf10 === null
-            ? "No rated reviews yet."
-            : `Guests rate the experience ${rating.outOf10.toFixed(1)} out of 10 on average, across ${rating.rated} Airbnb and TripAdvisor reviews.`}
-        </Text>
-        {data.reviews.length === 0 ? (
-          <Text style={[s.line, s.muted]}>No reviews were written in this period.</Text>
-        ) : (
-          data.reviews.map((r, i) => (
-            <View key={i} style={s.quote} wrap={false}>
-              <Text style={{ fontSize: 8.5, lineHeight: 1.4 }}>“{r.text}”</Text>
-              <Text style={[s.hint, { fontSize: 7 }]}>
-                {r.reviewer} · {r.source}
-                {r.date ? ` · ${formatReportDate(r.date)}` : ""}
-                {r.rating ? ` · ${r.rating}/5` : ""}
-              </Text>
-            </View>
-          ))
-        )}
-        <Footer data={data} />
-      </Page>
-
-      {/* Annex B: trips */}
-      <Page size="A4" orientation="landscape" style={s.page}>
-        <AnnexTitle letter="B" title="Completed trips" />
-        <Text style={[s.line, s.muted, { marginBottom: 6, marginTop: 0 }]}>
-          {data.trips.length} completed trip{data.trips.length === 1 ? "" : "s"}. The Excel export has every column.
-        </Text>
-        <View fixed style={s.headRow}>
-          {TRIP_COLS.map((c) => (
-            <View key={c.label} style={{ width: c.width }}>
-              <B style={[s.head, c.align ? { textAlign: c.align } : {}]}>{c.label}</B>
-            </View>
-          ))}
-        </View>
-        {data.trips.map((t) => (
-          <View key={t.id} style={s.tr} wrap={false}>
-            {[
-              formatReportDate(t.date),
-              t.programs,
-              t.visitorCategory,
-              t.contact ?? "—",
-              t.comingFrom ?? "—",
-              t.headcount === null ? "—" : num(t.headcount),
-              t.villages || "—",
-              t.invoiced ? formatInr(t.invoiced) : "—",
-            ].map((value, i) => (
-              <Text key={i} style={[s.td, { width: TRIP_COLS[i].width }, TRIP_COLS[i].align ? { textAlign: "right" } : {}]}>
-                {value}
-              </Text>
-            ))}
-          </View>
-        ))}
-        <Footer data={data} />
-      </Page>
     </Document>
   );
 }

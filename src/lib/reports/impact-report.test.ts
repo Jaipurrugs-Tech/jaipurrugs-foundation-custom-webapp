@@ -40,6 +40,8 @@ const data: ImpactReportData = {
     testimonials: 42,
     highlights: [
       "Industrial Visit, HO, Manpura: Students engaged most with the dyeing demonstration. Next time, start at the loom and give more time for questions with the artisans.",
+      "Rural Experience, Sadwa, Manpura, Narain Niwas Store: The group spent longer than planned with the weavers in Sadwa and asked to buy directly; a short note on pricing would help the team next time.",
+      "Village / Field Visit, Manpura: Third highlight that should not be shown on the one-page PDF.",
     ],
   },
   period: { label: "Last 12 months", from: "2025-12-01", to: "2026-12-05" },
@@ -145,6 +147,8 @@ describe("Impact report", () => {
   it("builds the PDF", async () => {
     const pdf = await renderToBuffer(createElement(ImpactReportPdf, { data }) as Parameters<typeof renderToBuffer>[0]);
     expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+    // Always one page, however many trips the period has.
+    expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)).toHaveLength(1);
     if (process.env.REPORT_OUT) writeFileSync(`${process.env.REPORT_OUT}/impact.pdf`, pdf);
   }, 30_000);
 

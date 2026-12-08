@@ -12,9 +12,10 @@ import { StatCard } from "../visits/stat-card";
 type Job = "preview" | "pdf" | "excel";
 
 const SECTIONS = [
-  ["Page 1 · Dashboard", "The Rural Experiences one-page format: 01 Overall performance · 02 Segmentation · 03 Financials · 04 Growth vs the previous period · 05 Visitor experience · 06 Community impact & highlights · 07 Outlook"],
-  ["Annex A", "Trip insights from step 5 of each trip, with photos, and the best guest reviews of the period"],
-  ["Annex B", "Every completed trip in the period"],
+  ["One page", "The Rural Experiences dashboard format on a single A4 landscape page"],
+  ["01–03", "Overall performance, visit & visitor segmentation, business & financial performance"],
+  ["Trips", "The latest 15 completed trips (the rest are counted; all are in Excel)"],
+  ["04–07", "Growth vs the previous period, visitor experience with a guest quote, community impact & highlights, outlook"],
   ["Blank lines", "Targets, impact index and the five impact dimensions aren't tracked in the app yet; fill them in by hand"],
 ] as const;
 
