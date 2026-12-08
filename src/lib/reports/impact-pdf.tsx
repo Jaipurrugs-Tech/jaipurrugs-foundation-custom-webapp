@@ -1,298 +1,418 @@
-// The Impact report as an A4 PDF (@react-pdf/renderer). Client-only: loaded on demand by
-// ./download.ts. Uses the built-in Helvetica, which has no ₹ glyph (amounts read "Rs"),
-// and Jaipur Rugs' brand colours (Jaipur Pink scale, black and neutral grey).
+// The report PDF (@react-pdf/renderer), laid out like the Rural Experiences monthly
+// dashboard template: A4 landscape, numbered sections, brown header bars over beige
+// value cells. Page 1 is the one-page dashboard; the pages after it are annexes (trip
+// insights with photos, guest quotes, the trip list). Client-only: loaded on demand
+// by ./download.ts. Figures use Geist (registered by registerReportFont) for the ₹ sign;
+// headings use the built-in Helvetica Bold.
 
-import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import type { LabelValue } from "@/lib/visits/dashboard";
+import type { ReactNode } from "react";
+import { Document, Font, Image, Page, StyleSheet, Text, View, type TextProps } from "@react-pdf/renderer";
+import { formatInr, type LabelValue } from "@/lib/visits/dashboard";
 import type { ImpactReportData } from "./types";
-import { formatReportDate, formatRs, monthLabel } from "./format";
+import { formatReportDate } from "./format";
 
-const PINK = "#c29c96";
-const PINK_LIGHT = "#f6e3e9";
-const INK = "#181515";
-const GREY = "#606060";
-const RULE = "#e4d0c4";
+const BROWN = "#76543B";
+const BROWN_TEXT = "#66432A";
+const TITLE = "#5B3B27";
+const CELL = "#F6F3EF";
+const BAND = "#F2EEE9";
+const INK = "#373737";
+const GREY = "#5A5A5A";
+const RULE = "#E2D9CF";
+
+const BOLD = "Helvetica-Bold";
+const BODY = "Geist";
+
+let registered: string | null = null;
+
+/** Registers the ₹-capable body font once; `src` is a URL in the browser or a file path in Node. */
+export function registerReportFont(src: string) {
+  if (registered === src) return;
+  Font.register({ family: BODY, src });
+  Font.registerHyphenationCallback((word) => [word]);
+  registered = src;
+}
 
 const s = StyleSheet.create({
-  page: { paddingTop: 44, paddingBottom: 54, paddingHorizontal: 40, fontFamily: "Helvetica", fontSize: 9.5, color: INK },
-  cover: { padding: 0, fontFamily: "Helvetica", color: INK },
-  coverBand: { backgroundColor: "#423331", height: 300, paddingHorizontal: 48, paddingTop: 64, justifyContent: "space-between", paddingBottom: 36 },
-  wordmark: { color: "#ffffff", fontFamily: "Helvetica-Bold", fontSize: 13, letterSpacing: 4 },
-  coverTitle: { color: "#ffffff", fontFamily: "Helvetica-Bold", fontSize: 30, lineHeight: 1.2 },
-  coverSub: { color: PINK_LIGHT, fontSize: 13, marginTop: 8 },
-  coverBody: { paddingHorizontal: 48, paddingTop: 36, gap: 14 },
-  coverLabel: { fontSize: 8, color: GREY, letterSpacing: 1.5, textTransform: "uppercase" },
-  coverValue: { fontSize: 14, fontFamily: "Helvetica-Bold", marginTop: 3 },
-  coverAccent: { height: 6, backgroundColor: PINK },
-  header: { position: "absolute", top: 18, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: GREY },
-  footer: { position: "absolute", bottom: 22, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: GREY, borderTopWidth: 0.5, borderTopColor: RULE, paddingTop: 6 },
-  h1: { fontFamily: "Helvetica-Bold", fontSize: 16, marginBottom: 4 },
-  h1Rule: { width: 36, height: 3, backgroundColor: PINK, marginBottom: 14 },
-  h2: { fontFamily: "Helvetica-Bold", fontSize: 10.5, marginTop: 14, marginBottom: 6 },
+  page: { paddingTop: 22, paddingBottom: 30, paddingHorizontal: 30, fontFamily: BODY, fontSize: 8, color: INK },
+  title: { fontFamily: BOLD, fontSize: 22, color: TITLE, textAlign: "center", letterSpacing: 0.5 },
+  subtitle: { fontFamily: BOLD, fontSize: 10, color: GREY, textAlign: "center", marginTop: 3, letterSpacing: 0.3 },
+  band: { flexDirection: "row", justifyContent: "space-between", backgroundColor: BAND, paddingVertical: 4, paddingHorizontal: 8, marginTop: 8 },
+  bandText: { fontFamily: BOLD, fontSize: 7.5, color: "#464646" },
+  bandValue: { fontFamily: BODY, fontSize: 7.5, color: INK },
+  columns: { flexDirection: "row", gap: 18, marginTop: 4 },
+  column: { flex: 1 },
+  sectionTitle: { fontFamily: BOLD, fontSize: 10.5, color: BROWN_TEXT, marginTop: 9, marginBottom: 3 },
+  headRow: { flexDirection: "row", backgroundColor: BROWN },
+  head: { fontFamily: BOLD, fontSize: 6.5, color: "#FFFFFF", paddingVertical: 3, paddingHorizontal: 4, textTransform: "uppercase" },
+  cellRow: { flexDirection: "row", backgroundColor: CELL },
+  cell: { paddingTop: 4, paddingBottom: 4, paddingHorizontal: 4 },
+  value: { fontFamily: BODY, fontSize: 12.5, color: INK },
+  hint: { fontFamily: BODY, fontSize: 6, color: GREY, marginTop: 1.5 },
+  blank: { borderBottomWidth: 0.75, borderBottomColor: INK, height: 13, marginRight: 8 },
+  tr: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: RULE },
+  td: { fontSize: 7.5, paddingVertical: 2.2, paddingHorizontal: 4 },
+  tdLabel: { fontFamily: BOLD, fontSize: 7, paddingVertical: 2.4, paddingHorizontal: 4, color: INK },
+  line: { fontSize: 7.5, marginTop: 3, lineHeight: 1.35 },
+  lineLabel: { fontFamily: BOLD, fontSize: 7 },
   muted: { color: GREY },
-  small: { fontSize: 8 },
-  row: { flexDirection: "row" },
-  kpiGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  kpi: { width: "32%", borderWidth: 0.75, borderColor: RULE, borderRadius: 6, padding: 10, backgroundColor: "#fdf9f8" },
-  kpiLabel: { fontSize: 7.5, color: GREY, letterSpacing: 1, textTransform: "uppercase" },
-  kpiValue: { fontFamily: "Helvetica-Bold", fontSize: 18, marginTop: 4 },
-  kpiHint: { fontSize: 7.5, color: GREY, marginTop: 2 },
-  barRow: { flexDirection: "row", alignItems: "center", marginBottom: 4 },
-  barLabel: { width: "34%", fontSize: 8.5, paddingRight: 6 },
-  barTrack: { flex: 1, height: 9, backgroundColor: "#f3ece9", borderRadius: 2 },
-  barFill: { height: 9, backgroundColor: PINK, borderRadius: 2 },
-  barValue: { width: 54, fontSize: 8.5, textAlign: "right" },
-  cols: { flexDirection: "row", gap: 18 },
-  col: { flex: 1 },
-  table: { borderTopWidth: 0.75, borderTopColor: INK },
-  th: { flexDirection: "row", borderBottomWidth: 0.75, borderBottomColor: INK, paddingVertical: 4 },
-  tr: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: RULE, paddingVertical: 3.5 },
-  thText: { fontFamily: "Helvetica-Bold", fontSize: 7.5, color: GREY, textTransform: "uppercase" },
-  td: { fontSize: 8, paddingRight: 4 },
-  quote: { borderLeftWidth: 2, borderLeftColor: PINK, paddingLeft: 10, marginBottom: 12 },
-  quoteText: { fontFamily: "Helvetica-Oblique", fontSize: 9.5, lineHeight: 1.45 },
-  insight: { marginBottom: 16, paddingBottom: 12, borderBottomWidth: 0.5, borderBottomColor: RULE },
-  photos: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
-  photo: { width: 120, height: 90, objectFit: "cover", borderRadius: 3 },
-  note: { fontSize: 8, color: GREY, marginTop: 6 },
-  body: { fontSize: 9.5, lineHeight: 1.4 },
+  keyBox: { borderTopWidth: 0.75, borderTopColor: RULE, paddingTop: 4, marginTop: 8 },
+  keyText: { fontSize: 6, color: INK, lineHeight: 1.35 },
+  footer: { position: "absolute", bottom: 12, left: 30, right: 30, flexDirection: "row", justifyContent: "space-between", fontSize: 6.5, color: GREY },
+  quote: { borderLeftWidth: 2, borderLeftColor: BROWN, paddingLeft: 8, marginBottom: 8 },
+  insight: { marginBottom: 10, paddingBottom: 8, borderBottomWidth: 0.5, borderBottomColor: RULE },
+  photos: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
+  photo: { width: 132, height: 99, objectFit: "cover" },
 });
 
-function Chrome({ data }: { data: ImpactReportData }) {
+/** Bold text that switches to the body font for "₹" (Helvetica has no rupee glyph). */
+function B({ children, style }: { children: string; style?: TextProps["style"] }) {
+  const parts = children.split("₹");
   return (
-    <>
-      <View fixed style={s.header}>
-        <Text>JAIPUR RUGS FOUNDATION</Text>
-        <Text>Impact report · {formatReportDate(data.period.from)} – {formatReportDate(data.period.to)}</Text>
-      </View>
-      <View fixed style={s.footer}>
-        <Text>Rural Experience · Impact report</Text>
-        <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
-      </View>
-    </>
-  );
-}
-
-function Heading({ children, spaced = false }: { children: string; spaced?: boolean }) {
-  return (
-    <View style={spaced ? { marginTop: 22 } : {}} wrap={false}>
-      <Text style={s.h1}>{children}</Text>
-      <View style={s.h1Rule} />
-    </View>
-  );
-}
-
-function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <View style={s.kpi}>
-      <Text style={s.kpiLabel}>{label}</Text>
-      <Text style={s.kpiValue}>{value}</Text>
-      {hint ? <Text style={s.kpiHint}>{hint}</Text> : null}
-    </View>
-  );
-}
-
-function Bars({ items, format = (n) => n.toLocaleString("en-IN"), limit = 8 }: { items: LabelValue[]; format?: (n: number) => string; limit?: number }) {
-  const shown = items.slice(0, limit);
-  if (shown.length === 0) return <Text style={s.note}>No data in this period.</Text>;
-  const max = Math.max(...shown.map((i) => i.value), 1);
-  return (
-    <View>
-      {shown.map((item) => (
-        <View key={item.label} style={s.barRow} wrap={false}>
-          <Text style={s.barLabel}>{item.label}</Text>
-          <View style={s.barTrack}>
-            <View style={[s.barFill, { width: `${Math.max(2, (item.value / max) * 100)}%` }]} />
-          </View>
-          <Text style={s.barValue}>{format(item.value)}</Text>
-        </View>
+    <Text style={style}>
+      {parts.map((part, i) => (
+        <Text key={i}>
+          {i > 0 ? <Text style={{ fontFamily: BODY }}>₹</Text> : null}
+          {part}
+        </Text>
       ))}
-      {items.length > limit ? <Text style={s.note}>+ {items.length - limit} more (see the Excel export)</Text> : null}
-    </View>
+    </Text>
   );
 }
 
-/** Vertical monthly bars with month labels underneath. */
-function MonthlyColumns({ items, format }: { items: { month: string; value: number }[]; format: (n: number) => string }) {
-  if (items.length === 0) return <Text style={s.note}>No data in this period.</Text>;
-  const max = Math.max(...items.map((i) => i.value), 1);
-  const height = 90;
+function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <View wrap={false}>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", height: height + 14, gap: 3, borderBottomWidth: 0.75, borderBottomColor: INK }}>
-        {items.map((item) => (
-          <View key={item.month} style={{ flex: 1, alignItems: "center", justifyContent: "flex-end" }}>
-            {item.value > 0 ? <Text style={{ fontSize: 6.5, color: GREY, marginBottom: 2 }}>{format(item.value)}</Text> : null}
-            <View style={{ width: "70%", height: Math.max(item.value > 0 ? 2 : 0, (item.value / max) * height), backgroundColor: PINK, borderTopLeftRadius: 2, borderTopRightRadius: 2 }} />
+      <Text style={s.sectionTitle}>
+        {String(n).padStart(2, "0")} | {title.toUpperCase()}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+type Tile = { label: string; value?: string | null; hint?: string };
+
+/** A row of header cells over value cells; a tile without a value gets a fill-in line. */
+function Tiles({ tiles }: { tiles: Tile[] }) {
+  return (
+    <View>
+      <View style={s.headRow}>
+        {tiles.map((t) => (
+          <View key={t.label} style={{ flex: 1 }}>
+            <B style={s.head}>{t.label}</B>
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: "row", gap: 3, marginTop: 3 }}>
-        {items.map((item) => (
-          <Text key={item.month} style={{ flex: 1, fontSize: 6.5, color: GREY, textAlign: "center" }}>
-            {monthLabel(item.month)}
-          </Text>
+      <View style={s.cellRow}>
+        {tiles.map((t) => (
+          <View key={t.label} style={[s.cell, { flex: 1 }]}>
+            {t.value == null ? <View style={s.blank} /> : <Text style={s.value}>{t.value}</Text>}
+            {t.hint ? <Text style={s.hint}>{t.hint}</Text> : null}
+          </View>
         ))}
       </View>
     </View>
   );
 }
 
-function compact(n: number) {
-  if (n >= 10_000_000) return `${(n / 10_000_000).toFixed(1)}Cr`;
-  if (n >= 100_000) return `${(n / 100_000).toFixed(1)}L`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(0)}k`;
-  return String(Math.round(n));
+type Col = { label: string; width: string; align?: "right" };
+
+function Table({ cols, rows }: { cols: Col[]; rows: (string | number)[][] }) {
+  return (
+    <View>
+      <View style={s.headRow}>
+        {cols.map((c) => (
+          <View key={c.label} style={{ width: c.width }}>
+            <B style={[s.head, c.align ? { textAlign: c.align } : {}]}>{c.label}</B>
+          </View>
+        ))}
+      </View>
+      {rows.map((row, r) => (
+        <View key={r} style={s.tr}>
+          {row.map((value, i) => (
+            <Text
+              key={i}
+              style={[i === 0 ? s.tdLabel : s.td, { width: cols[i].width }, cols[i].align ? { textAlign: cols[i].align } : {}]}
+            >
+              {value}
+            </Text>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** "Label: a 1 | b 2 | c 3" */
+function InfoLine({ label, items }: { label: string; items: string[] }) {
+  return (
+    <Text style={s.line}>
+      <Text style={s.lineLabel}>{label}: </Text>
+      {items.length ? items.join("  |  ") : <Text style={s.muted}>none in this period</Text>}
+    </Text>
+  );
+}
+
+const num = (n: number) => n.toLocaleString("en-IN");
+const ratio = (a: number, b: number) => (b > 0 ? a / b : null);
+
+function growth(current: number, previous: number | undefined): string {
+  if (previous === undefined) return "—";
+  if (previous === 0) return current === 0 ? "0%" : "New";
+  const pct = ((current - previous) / previous) * 100;
+  return `${pct > 0 ? "+" : ""}${pct.toFixed(pct !== 0 && Math.abs(pct) < 10 ? 1 : 0)}%`;
+}
+
+function list(items: LabelValue[], format: (n: number) => string, limit = 6) {
+  const shown = items.slice(0, limit).map((i) => `${i.label} ${format(i.value)}`);
+  return items.length > limit ? [...shown, `+${items.length - limit} more`] : shown;
+}
+
+function periodText(data: ImpactReportData) {
+  const { from, to } = data.period;
+  if (data.dashboard.months === 1) {
+    const [y, m] = from.split("-").map(Number);
+    const month = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return Number(to.slice(8)) < lastDay ? `${month} (to ${formatReportDate(to)})` : month;
+  }
+  return `${formatReportDate(from)} – ${formatReportDate(to)}`;
+}
+
+function Footer({ data }: { data: ImpactReportData }) {
+  return (
+    <View fixed style={s.footer}>
+      <Text>Jaipur Rugs Foundation · Rural Experiences · {periodText(data)}</Text>
+      <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
+    </View>
+  );
+}
+
+function AnnexTitle({ letter, title }: { letter: string; title: string }) {
+  return <Text style={[s.sectionTitle, { marginTop: 0, marginBottom: 6, fontSize: 12 }]}>ANNEX {letter} | {title.toUpperCase()}</Text>;
 }
 
 export function ImpactReportPdf({ data }: { data: ImpactReportData }) {
-  const { stats, revenue } = data;
-  const { reach, economic, participation, collaboration } = stats;
-  const pct = economic.pct_to_artisans;
-  const TRIP_COLS = [
-    { key: "date", label: "Date", width: "12%" },
-    { key: "programs", label: "Program", width: "17%" },
-    { key: "category", label: "Visitors", width: "13%" },
-    { key: "contact", label: "Group / contact", width: "19%" },
-    { key: "headcount", label: "People", width: "7%" },
-    { key: "villages", label: "Villages", width: "18%" },
-    { key: "invoiced", label: "Invoiced", width: "14%" },
-  ] as const;
+  const { stats, dashboard: d } = data;
+  const { reach, economic, participation } = stats;
+  const monthly = d.months === 1;
+  const prevLabel = monthly ? "Previous month" : "Previous period";
+  const curLabel = monthly ? "Current month" : "This period";
+  const revenue = economic.total_income;
+  const toArtisans = economic.income_to_artisans;
+  const net = revenue - d.operatingExpenses - toArtisans;
+  const perVisitor = ratio(revenue, reach.visitors);
+  const perVisit = ratio(revenue, reach.visits);
+  const conversion = ratio(d.confirmedBookings, d.enquiries);
+  const p = d.previous;
+  const rating = data.reviewRating;
+
+  const TRIP_COLS: Col[] = [
+    { label: "Date", width: "9%" },
+    { label: "Program", width: "15%" },
+    { label: "Visitors", width: "11%" },
+    { label: "Group / contact", width: "17%" },
+    { label: "From", width: "10%" },
+    { label: "People", width: "6%", align: "right" },
+    { label: "Villages", width: "17%" },
+    { label: "Invoiced (₹)", width: "15%", align: "right" },
+  ];
 
   return (
-    <Document author="Jaipur Rugs Foundation" title={`Impact report ${data.period.from} to ${data.period.to}`}>
-      {/* Cover */}
-      <Page size="A4" style={s.cover}>
-        <View style={s.coverBand}>
-          <Text style={s.wordmark}>JAIPUR RUGS FOUNDATION</Text>
-          <View>
-            <Text style={s.coverTitle}>Rural Experience{"\n"}Impact Report</Text>
-            <Text style={s.coverSub}>
-              {formatReportDate(data.period.from)} – {formatReportDate(data.period.to)}
-            </Text>
-          </View>
-        </View>
-        <View style={s.coverAccent} />
-        <View style={s.coverBody}>
-          <View>
-            <Text style={s.coverLabel}>Period</Text>
-            <Text style={s.coverValue}>{data.period.label}</Text>
-          </View>
-          <View>
-            <Text style={s.coverLabel}>Filters</Text>
-            <Text style={s.coverValue}>{data.filters.length ? data.filters.join(" · ") : "All programs, visitors, channels and locations"}</Text>
-          </View>
-          <View>
-            <Text style={s.coverLabel}>Prepared</Text>
-            <Text style={s.coverValue}>{formatReportDate(data.generatedAt.slice(0, 10))}</Text>
-          </View>
-          <Text style={[s.muted, { marginTop: 18, lineHeight: 1.5, maxWidth: 420 }]}>
-            Connecting rural India to the world through the art of rug making. This report covers completed trips in the
-            period: who came, what it brought to artisan families, and what guests and the team took away.
+    <Document author="Jaipur Rugs Foundation" title={`Rural Experiences dashboard ${data.period.from} to ${data.period.to}`}>
+      {/* Page 1: the dashboard */}
+      <Page size="A4" orientation="landscape" style={s.page}>
+        <Text style={s.title}>RURAL EXPERIENCES</Text>
+        <Text style={s.subtitle}>{monthly ? "MONTHLY " : ""}BUSINESS PERFORMANCE & IMPACT DASHBOARD</Text>
+        <View style={s.band}>
+          <Text style={s.bandText}>
+            REPORTING {monthly ? "MONTH" : "PERIOD"}: <Text style={s.bandValue}>{periodText(data)}</Text>
+            {data.filters.length ? <Text style={s.bandValue}>{`   ·   ${data.filters.join(" · ")}`}</Text> : null}
+          </Text>
+          <Text style={s.bandText}>
+            JRF | PREPARED BY: <Text style={s.bandValue}>{d.preparedBy ?? ""}</Text>
+            <Text style={s.bandValue}>{`   ·   ${formatReportDate(data.generatedAt.slice(0, 10))}`}</Text>
           </Text>
         </View>
-      </Page>
 
-      {/* Summary + reach */}
-      <Page size="A4" style={s.page}>
-        <Chrome data={data} />
-        <Heading>At a glance</Heading>
-        <View style={s.kpiGrid}>
-          <Kpi label="Trips completed" value={reach.visits.toLocaleString("en-IN")} />
-          <Kpi label="Visitors" value={reach.visitors.toLocaleString("en-IN")} hint={reach.unique_guests ? `${reach.unique_guests} named guests` : undefined} />
-          <Kpi label="Villages active" value={String(participation.active_villages)} />
-          <Kpi label="Total income" value={formatRs(economic.total_income)} hint="Tax invoices incl. GST, else PIs" />
-          <Kpi label="To artisan families" value={formatRs(economic.income_to_artisans)} hint={pct === null ? undefined : `${pct}% of income`} />
-          <Kpi
-            label="Review rating"
-            value={data.reviewRating.outOf10 === null ? "—" : `${data.reviewRating.outOf10.toFixed(1)} / 10`}
-            hint={data.reviewRating.rated ? `Avg of ${data.reviewRating.rated} reviews (all time)` : undefined}
-          />
-        </View>
+        <View style={s.columns}>
+          <View style={s.column}>
+            <Section n={1} title="Overall performance">
+              <Tiles
+                tiles={[
+                  { label: "Total visits", value: num(reach.visits), hint: "Completed trips" },
+                  { label: "Total visitors", value: num(reach.visitors), hint: "Headcount" },
+                  { label: "Total revenue (₹)", value: formatInr(revenue), hint: "Tax invoices incl. GST, else PIs" },
+                  {
+                    label: "Net promoter score",
+                    value: rating.outOf10 === null ? null : `${rating.outOf10.toFixed(1)} / 10`,
+                    hint: rating.rated ? `Review rating, ${rating.rated} reviews` : undefined,
+                  },
+                ]}
+              />
+            </Section>
 
-        <Text style={s.h2}>Visitors per month</Text>
-        <MonthlyColumns format={compact} items={reach.monthly.map((m) => ({ month: m.month, value: m.visitors }))} />
+            <Section n={2} title="Visit & visitor segmentation">
+              <Table
+                cols={[
+                  { label: "Visit category", width: "28%" },
+                  { label: "No. of visits", width: "15%", align: "right" },
+                  { label: "No. of visitors", width: "17%", align: "right" },
+                  { label: "Notes / key groups", width: "40%" },
+                ]}
+                rows={d.segments.map((g) => [g.label, num(g.visits), num(g.visitors), g.notes || "—"])}
+              />
+              <InfoLine label="Visitor profile" items={list(d.visitorProfile, num)} />
+            </Section>
 
-        <View style={s.cols}>
-          <View style={s.col}>
-            <Text style={s.h2}>Trips by program</Text>
-            <Bars items={data.byProgram} />
-            <Text style={s.h2}>Trips by booking channel</Text>
-            <Bars items={data.byChannel} />
+            <Section n={3} title="Business & financial performance">
+              <Tiles
+                tiles={[
+                  { label: "Operating expenses (₹)", value: formatInr(d.operatingExpenses), hint: "Finance → Expenses" },
+                  { label: "Net operating contribution (₹)", value: formatInr(net), hint: "Revenue − expenses − artisans" },
+                  { label: "Direct artisan / host payments (₹)", value: formatInr(toArtisans), hint: "Amount to artisans on trips" },
+                  { label: "Revenue target achievement", value: null },
+                ]}
+              />
+              <InfoLine
+                label="Revenue per visitor / per visit"
+                items={[perVisitor === null ? "—" : formatInr(perVisitor), perVisit === null ? "—" : formatInr(perVisit)]}
+              />
+              <InfoLine label="Revenue by category (before GST)" items={list(d.revenueByCategory, formatInr, 5)} />
+            </Section>
           </View>
-          <View style={s.col}>
-            <Text style={s.h2}>Trips by visitor category</Text>
-            <Bars items={data.byCategory} />
-            <Text style={s.h2}>Trips by village</Text>
-            <Bars items={data.byVillage} />
-          </View>
-        </View>
-      </Page>
 
-      {/* Economic value + participation */}
-      <Page size="A4" style={s.page}>
-        <Chrome data={data} />
-        <Heading>Economic value</Heading>
-        <Text style={s.h2}>Income per month</Text>
-        <MonthlyColumns format={compact} items={economic.monthly.map((m) => ({ month: m.month, value: m.income }))} />
+          <View style={s.column}>
+            <Section n={4} title="Growth & operational efficiency">
+              <Table
+                cols={[
+                  { label: "Metric", width: "34%" },
+                  { label: prevLabel, width: "22%", align: "right" },
+                  { label: curLabel, width: "22%", align: "right" },
+                  { label: "Growth (%)", width: "22%", align: "right" },
+                ]}
+                rows={[
+                  ["Visits", p ? num(p.visits) : "—", num(d.current.visits), growth(d.current.visits, p?.visits)],
+                  ["Visitors", p ? num(p.visitors) : "—", num(d.current.visitors), growth(d.current.visitors, p?.visitors)],
+                  ["Revenue", p ? formatInr(p.revenue) : "—", formatInr(d.current.revenue), growth(d.current.revenue, p?.revenue)],
+                  ["New partnerships", p ? num(p.newPartners) : "—", num(d.current.newPartners), growth(d.current.newPartners, p?.newPartners)],
+                  ["Artisan engagements", p ? num(p.villageVisits) : "—", num(d.current.villageVisits), growth(d.current.villageVisits, p?.villageVisits)],
+                ]}
+              />
+              <InfoLine
+                label="Pipeline"
+                items={[
+                  `Enquiries ${num(d.enquiries)}`,
+                  `Confirmed bookings ${num(d.confirmedBookings)}`,
+                  `Conversion rate ${conversion === null ? "—" : `${Math.round(conversion * 100)}%`}`,
+                  `Repeat visitors ${num(reach.repeat_guests)}`,
+                  `Cancellations ${num(d.cancellations)}`,
+                ]}
+              />
+            </Section>
 
-        {revenue ? (
-          <>
-            <Text style={s.h2}>Income by source (before GST)</Text>
-            <View style={s.table}>
-              <View style={s.th}>
-                <Text style={[s.thText, { width: "40%" }]}>Source</Text>
-                <Text style={[s.thText, { width: "20%", textAlign: "right" }]}>Invoices</Text>
-                <Text style={[s.thText, { width: "20%", textAlign: "right" }]}>Trips</Text>
-                <Text style={[s.thText, { width: "20%", textAlign: "right" }]}>Amount</Text>
-              </View>
-              {(
-                [
-                  ["Rural Experience", revenue.streams.rural_experience],
-                  ["Jaipur Rugs sales", revenue.streams.jr_sales],
-                  ["JR Farms sales", revenue.streams.jr_farms],
-                ] as const
-              ).map(([label, stream]) => (
-                <View key={label} style={s.tr} wrap={false}>
-                  <Text style={[s.td, { width: "40%" }]}>{label}</Text>
-                  <Text style={[s.td, { width: "20%", textAlign: "right" }]}>{stream.invoices}</Text>
-                  <Text style={[s.td, { width: "20%", textAlign: "right" }]}>{stream.visits}</Text>
-                  <Text style={[s.td, { width: "20%", textAlign: "right" }]}>{formatRs(stream.amount)}</Text>
-                </View>
+            <Section n={5} title="Visitor experience & intangible impact">
+              <Tiles
+                tiles={[
+                  {
+                    label: "Visitor satisfaction (/5)",
+                    value: d.satisfaction.value === null ? null : `${d.satisfaction.value.toFixed(1)} / 5`,
+                    hint: d.satisfaction.source === "feedback" ? "Guest feedback forms" : "Review stars (all time)",
+                  },
+                  { label: "Intangible impact index (/5)", value: null },
+                  { label: "Feedback / testimonials recorded", value: num(d.testimonials), hint: "Feedback forms + reviews in period" },
+                ]}
+              />
+              <Text style={s.line}>
+                <Text style={s.lineLabel}>Five impact dimensions (score each /5): </Text>
+                Guest experience ____ | Artisan connection & recognition ____ | Educational & cultural impact ____ | Partnerships & opportunities ____ | Action & emerging potential ____
+              </Text>
+            </Section>
+
+            <Section n={6} title="Community impact & highlights">
+              <Tiles
+                tiles={[
+                  { label: "Artisans engaged", value: num(participation.families_engaged), hint: "Artisan families (Villages)" },
+                  { label: "Host households", value: num(participation.total_households), hint: `In ${participation.active_villages} villages visited` },
+                  { label: "Craft interactions / demos", value: num(d.current.villageVisits), hint: "Village visits on trips" },
+                  { label: "Direct host payments (₹)", value: formatInr(toArtisans) },
+                ]}
+              />
+              <Text style={[s.line, { marginTop: 4 }]}>
+                <Text style={s.lineLabel}>Key highlight(s): </Text>
+                {d.highlights.length ? null : <Text style={s.muted}>No trip insights written in this period (step 5 of a trip).</Text>}
+              </Text>
+              {d.highlights.map((h, i) => (
+                <Text key={i} style={[s.line, { marginTop: 1.5 }]}>
+                  • {h}
+                </Text>
               ))}
-            </View>
-          </>
-        ) : null}
+            </Section>
 
-        <Heading spaced>Communities</Heading>
-        <View style={s.kpiGrid}>
-          <Kpi label="Artisan families engaged" value={participation.families_engaged.toLocaleString("en-IN")} hint={participation.pct_households === null ? "Not recorded yet (Villages)" : `${participation.pct_households}% of ${participation.total_households} households`} />
-          <Kpi label="Women participants" value={participation.women_participants.toLocaleString("en-IN")} hint={participation.women_participants ? undefined : "Not recorded yet (Villages)"} />
-          <Kpi label="Income per family" value={economic.income_per_family === null ? "—" : formatRs(economic.income_per_family)} />
+            <Section n={7} title={monthly ? "Next month growth outlook" : "Next period growth outlook"}>
+              <Tiles
+                tiles={[
+                  { label: "Visitor target", value: null },
+                  { label: "Revenue target (₹)", value: null },
+                  { label: "Partnership target", value: null },
+                  { label: "Key focus areas", value: null },
+                ]}
+              />
+            </Section>
+          </View>
         </View>
-        <Text style={s.h2}>Partners by sector</Text>
-        <Text style={[s.muted, s.small, { marginBottom: 6 }]}>
-          {collaboration.total_partners} partner{collaboration.total_partners === 1 ? "" : "s"} across {collaboration.sectors_engaged} sector{collaboration.sectors_engaged === 1 ? "" : "s"}.
-        </Text>
-        <Bars items={data.bySector} />
+
+        <View style={s.keyBox}>
+          <Text style={s.keyText}>
+            <Text style={{ fontFamily: BOLD, color: BROWN_TEXT }}>MEASUREMENT KEY  </Text>
+            Growth % = (Current − Previous) ÷ Previous × 100  |  Conversion % = Confirmed bookings ÷ Enquiries × 100  |  Revenue/visitor = Revenue ÷
+            Visitors  |  Revenue/visit = Revenue ÷ Visits  |  NPS here = average review stars out of 10 (no 0–10 survey yet)  |  Net contribution =
+            Revenue − Operating expenses − Artisan payments  |  Artisan engagements = village visits on completed trips  |  Previous = {p ? `${formatReportDate(p.from)} – ${formatReportDate(p.to)}` : "—"}  |  Blank lines = not tracked in the app yet; fill in by hand.
+          </Text>
+        </View>
+        <Footer data={data} />
       </Page>
 
-      {/* Guest voice */}
-      <Page size="A4" style={s.page}>
-        <Chrome data={data} />
-        <Heading>Guest voice</Heading>
-        <Text style={[s.muted, { marginBottom: 14 }]}>
-          {data.reviewRating.outOf10 === null
+      {/* Annex A: insights and guest voice */}
+      <Page size="A4" orientation="landscape" style={s.page}>
+        <AnnexTitle letter="A" title="Trip insights & guest voice" />
+        {data.insights.length === 0 ? (
+          <Text style={[s.line, s.muted]}>No insights were written for trips in this period. Add them in step 5 of a trip.</Text>
+        ) : (
+          data.insights.map((insight) => (
+            <View key={insight.tripId} style={s.insight} wrap={false}>
+              <Text style={{ fontFamily: BOLD, fontSize: 8.5, color: BROWN_TEXT }}>
+                {formatReportDate(insight.date)} · {insight.programs}
+                {insight.villages ? ` · ${insight.villages}` : ""}
+              </Text>
+              {insight.text ? <Text style={[s.line, { fontSize: 8.5 }]}>{insight.text}</Text> : null}
+              {insight.photoUrls.length ? (
+                <View style={s.photos}>
+                  {insight.photoUrls.map((url) => (
+                    // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt
+                    <Image key={url} src={url} style={s.photo} />
+                  ))}
+                </View>
+              ) : null}
+              {insight.otherFiles.length ? <Text style={[s.hint, { fontSize: 7 }]}>Also attached: {insight.otherFiles.join(", ")}</Text> : null}
+            </View>
+          ))
+        )}
+
+        <Text style={[s.sectionTitle, { marginTop: 10 }]}>GUEST VOICE</Text>
+        <Text style={[s.line, s.muted, { marginBottom: 6 }]}>
+          {rating.outOf10 === null
             ? "No rated reviews yet."
-            : `Guests rate the experience ${data.reviewRating.outOf10.toFixed(1)} out of 10 on average, across ${data.reviewRating.rated} Airbnb and TripAdvisor reviews.`}
+            : `Guests rate the experience ${rating.outOf10.toFixed(1)} out of 10 on average, across ${rating.rated} Airbnb and TripAdvisor reviews.`}
         </Text>
         {data.reviews.length === 0 ? (
-          <Text style={s.note}>No reviews were written in this period.</Text>
+          <Text style={[s.line, s.muted]}>No reviews were written in this period.</Text>
         ) : (
           data.reviews.map((r, i) => (
             <View key={i} style={s.quote} wrap={false}>
-              <Text style={s.quoteText}>“{r.text}”</Text>
-              <Text style={[s.small, s.muted, { marginTop: 4 }]}>
+              <Text style={{ fontSize: 8.5, lineHeight: 1.4 }}>“{r.text}”</Text>
+              <Text style={[s.hint, { fontSize: 7 }]}>
                 {r.reviewer} · {r.source}
                 {r.date ? ` · ${formatReportDate(r.date)}` : ""}
                 {r.rating ? ` · ${r.rating}/5` : ""}
@@ -300,65 +420,42 @@ export function ImpactReportPdf({ data }: { data: ImpactReportData }) {
             </View>
           ))
         )}
-
-        <View break={data.insights.length > 0 && data.reviews.length > 2}>
-          <Heading spaced>Trip insights</Heading>
-          {data.insights.length === 0 ? (
-            <Text style={s.note}>No insights were written for trips in this period. Add them in step 5 of a trip.</Text>
-          ) : (
-            data.insights.map((insight) => (
-              <View key={insight.tripId} style={s.insight}>
-                <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 9.5 }}>
-                  {formatReportDate(insight.date)} · {insight.programs}
-                </Text>
-                {insight.villages ? <Text style={[s.small, s.muted, { marginBottom: 4 }]}>{insight.villages}</Text> : null}
-                {insight.text ? <Text style={s.body}>{insight.text}</Text> : null}
-                {insight.photoUrls.length ? (
-                  <View style={s.photos} wrap={false}>
-                    {insight.photoUrls.map((url) => (
-                      // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt
-                      <Image key={url} src={url} style={s.photo} />
-                    ))}
-                  </View>
-                ) : null}
-                {insight.otherFiles.length ? (
-                  <Text style={s.note}>Also attached: {insight.otherFiles.join(", ")}</Text>
-                ) : null}
-              </View>
-            ))
-          )}
-        </View>
+        <Footer data={data} />
       </Page>
 
-      {/* Trip list */}
-      <Page size="A4" style={s.page}>
-        <Chrome data={data} />
-        <Heading>Trips in this period</Heading>
-        <Text style={[s.muted, s.small, { marginBottom: 8 }]}>
+      {/* Annex B: trips */}
+      <Page size="A4" orientation="landscape" style={s.page}>
+        <AnnexTitle letter="B" title="Completed trips" />
+        <Text style={[s.line, s.muted, { marginBottom: 6, marginTop: 0 }]}>
           {data.trips.length} completed trip{data.trips.length === 1 ? "" : "s"}. The Excel export has every column.
         </Text>
-        <View style={s.table}>
-          <View fixed style={s.th}>
-            {TRIP_COLS.map((c) => (
-              <Text key={c.key} style={[s.thText, { width: c.width }, c.key === "invoiced" ? { textAlign: "right" } : c.key === "headcount" ? { textAlign: "right", paddingRight: 10 } : {}]}>
-                {c.label}
-              </Text>
-            ))}
-          </View>
-          {data.trips.map((t) => (
-            <View key={t.id} style={s.tr} wrap={false}>
-              <Text style={[s.td, { width: TRIP_COLS[0].width }]}>{formatReportDate(t.date)}</Text>
-              <Text style={[s.td, { width: TRIP_COLS[1].width }]}>{t.programs}</Text>
-              <Text style={[s.td, { width: TRIP_COLS[2].width }]}>{t.visitorCategory}</Text>
-              <Text style={[s.td, { width: TRIP_COLS[3].width }]}>{[t.contact, t.comingFrom].filter(Boolean).join(", ") || "—"}</Text>
-              <Text style={[s.td, { width: TRIP_COLS[4].width, textAlign: "right", paddingRight: 10 }]}>{t.headcount ?? "—"}</Text>
-              <Text style={[s.td, { width: TRIP_COLS[5].width }]}>{t.villages || "—"}</Text>
-              <Text style={[s.td, { width: TRIP_COLS[6].width, textAlign: "right" }]}>{t.invoiced ? formatRs(t.invoiced) : "—"}</Text>
+        <View fixed style={s.headRow}>
+          {TRIP_COLS.map((c) => (
+            <View key={c.label} style={{ width: c.width }}>
+              <B style={[s.head, c.align ? { textAlign: c.align } : {}]}>{c.label}</B>
             </View>
           ))}
         </View>
+        {data.trips.map((t) => (
+          <View key={t.id} style={s.tr} wrap={false}>
+            {[
+              formatReportDate(t.date),
+              t.programs,
+              t.visitorCategory,
+              t.contact ?? "—",
+              t.comingFrom ?? "—",
+              t.headcount === null ? "—" : num(t.headcount),
+              t.villages || "—",
+              t.invoiced ? formatInr(t.invoiced) : "—",
+            ].map((value, i) => (
+              <Text key={i} style={[s.td, { width: TRIP_COLS[i].width }, TRIP_COLS[i].align ? { textAlign: "right" } : {}]}>
+                {value}
+              </Text>
+            ))}
+          </View>
+        ))}
+        <Footer data={data} />
       </Page>
     </Document>
   );
 }
-
