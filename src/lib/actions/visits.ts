@@ -7,6 +7,7 @@ import { normalizePhone } from "@/lib/mastra/phone";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/types/supabase";
 import { VISIT_DETAIL_VIEWS, VISIT_STATUSES, programLabel, programsLabel, type VisitDetailView } from "@/lib/visits/constants";
+import { sameName, sharedContactMessage } from "@/lib/visits/poc";
 import { blankToNull, guestSchema, guestStatusSchema, visitSchema, type VisitInput } from "@/lib/visits/schemas";
 import { MAX_IMPORT_ROWS, validateGuestRows, type ParsedGuestRow, type RowProblem } from "@/lib/visits/guest-import";
 import type { LeadMatch, VisitGuestItem, VisitListItem } from "@/lib/visits/types";
@@ -484,6 +485,29 @@ async function savePrimaryPoc(
 ): Promise<string | null> {
   const found = await findOrCreateLead(supabase, poc);
   if ("error" in found) return found.error;
+
+  // The typed name wins, unless the number already belongs to a differently named contact who is
+  // also on other trips: renaming them would rename them there too, so say so instead.
+  const { data: lead } = await supabase.from("leads").select("name").eq("id", found.leadId).maybeSingle();
+  if (lead && !sameName(lead.name, poc.name)) {
+    const { data: others, count } = await supabase
+      .from("visit_guests")
+      .select("visits(visit_date, visit_type)", { count: "exact" })
+      .eq("lead_id", found.leadId)
+      .neq("visit_id", visitId)
+      .limit(1);
+    const totalOther = count ?? others?.length ?? 0;
+    if (totalOther > 0 && lead.name) {
+      return sharedContactMessage({
+        phone: poc.phone,
+        savedName: lead.name,
+        otherTrips: (others ?? []).flatMap((o) => (o.visits ? [o.visits] : [])),
+        totalOther,
+      });
+    }
+    const { error: renameError } = await supabase.from("leads").update({ name: poc.name.trim() }).eq("id", found.leadId);
+    if (renameError) return "Could not update the contact's name.";
+  }
 
   const { data: current } = await supabase
     .from("visit_guests")
