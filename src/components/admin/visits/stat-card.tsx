@@ -22,8 +22,9 @@ export function StatCard({
   if (compact) {
     const body = (
       <>
-        <div className="flex items-center justify-between gap-2 text-muted">
-          <span className="truncate text-[11px] font-semibold uppercase tracking-wider">{label}</span>
+        {/* Long labels wrap; growing keeps the numbers of a row lined up. */}
+        <div className="flex grow items-start justify-between gap-2 text-muted">
+          <span className="text-[11px] font-semibold uppercase tracking-wider">{label}</span>
           {icon}
         </div>
         <span className="text-2xl font-bold leading-tight text-foreground">{value}</span>

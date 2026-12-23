@@ -19,7 +19,7 @@ import { NeedsAttention } from "./needs-attention";
 import type { ReviewRating } from "@/lib/dashboard/review-rating";
 
 /** Equal-width tile columns; on wide screens Operations (3) and Reach (3) share one row, so 6 tiles fill it. */
-const TILE_GRID = "grid grid-cols-2 gap-3";
+const TILE_GRID = "grid grow grid-cols-2 gap-3";
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
@@ -190,13 +190,17 @@ export function DashboardView({
       <Section title="Reach & economic value" description="Completed visits in the period.">
         <div className={`${TILE_GRID} sm:grid-cols-3`}>
           <StatCard compact href="/trips?view=grid" label="Visitors" value={reach.visitors} hint={`${reach.visits} visits`} />
-          <StatCard compact href={`/finance?from=${filters.from}&to=${filters.to}`} label="Total income" value={formatInr(economic.total_income)} hint="tax invoices incl. GST, else PIs" />
+          <StatCard compact href={`/finance?from=${filters.from}&to=${filters.to}`} label="Visit fees of Rural Experience" value={formatInr(economic.total_income)} hint="tax invoices incl. GST, else PIs" />
           <StatCard
             compact
-            href="/finance/payouts"
-            label="To artisan families"
-            value={formatInr(economic.income_to_artisans)}
-            hint={economic.pct_to_artisans === null ? undefined : `${economic.pct_to_artisans}% of income`}
+            href={`/finance?from=${filters.from}&to=${filters.to}`}
+            label="Rug sales (JR)"
+            value={revenue ? formatInr(revenue.streams.jr_sales.amount) : "—"}
+            hint={
+              revenue
+                ? `rugs bought on ${revenue.streams.jr_sales.visits} visit${revenue.streams.jr_sales.visits === 1 ? "" : "s"}`
+                : "Could not be loaded"
+            }
           />
         </div>
       </Section>
